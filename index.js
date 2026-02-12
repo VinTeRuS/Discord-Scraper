@@ -41,9 +41,21 @@ if (!token || token === 'your_token_here') {
     process.exit(1);
 }
 
+const proxy = process.env.PROXY || null;
+const excludeIds = process.env.EXCLUDE_IDS
+    ? process.env.EXCLUDE_IDS.split(',').map(id => id.trim()).filter(Boolean)
+    : [];
+
+if (proxy) logger.info(`Прокси: ${proxy}`);
+if (excludeIds.length > 0) logger.info(`Исключены ID: ${excludeIds.join(', ')}`);
+
+config.excludeIds = excludeIds;
+
 const client = new DiscordClient(token, {
     delayBetweenRequests: config.delay?.betweenRequests || 500,
     maxRetries: 5,
+    proxy,
+    excludeIds,
 });
 
 const args = process.argv.slice(2);

@@ -6,8 +6,11 @@ class DiscordClient {
         this.token = token;
         this.delay = options.delayBetweenRequests ?? 500;
         this.maxRetries = options.maxRetries ?? 5;
+        this.proxyUrl = options.proxy || null;
+        this.excludeIds = options.excludeIds || [];
         this.requestCount = 0;
         this.lastRequestTime = 0;
+        this._dispatcher = null;
     }
 
     get headers() {
@@ -34,6 +37,35 @@ class DiscordClient {
         };
     }
 
+    async _getDispatcher() {
+        if (!this.proxyUrl) return undefined;
+        if (this._dispatcher) return this._dispatcher;
+
+        try {
+            const undici = await import('undici');
+            this._dispatcher = new undici.ProxyAgent(this.proxyUrl);
+            return this._dispatcher;
+        } catch {
+            logger.warn('undici не найден, прокси не используется');
+            this.proxyUrl = null;
+            return undefined;
+        }
+    }
+
+    async _fetchOptions(method, body) {
+        const opts = {
+            method,
+            headers: this.headers,
+        };
+
+        if (body) opts.body = JSON.stringify(body);
+
+        const dispatcher = await this._getDispatcher();
+        if (dispatcher) opts.dispatcher = dispatcher;
+
+        return opts;
+    }
+
     async _throttle() {
         const elapsed = Date.now() - this.lastRequestTime;
         if (elapsed < this.delay) {
@@ -47,10 +79,8 @@ class DiscordClient {
         this.requestCount++;
 
         try {
-            const response = await fetch(url, {
-                method: 'GET',
-                headers: this.headers
-            });
+            const opts = await this._fetchOptions('GET');
+            const response = await fetch(url, opts);
 
             if (response.status === 429) {
                 const data = await response.json();
@@ -88,11 +118,8 @@ class DiscordClient {
         this.requestCount++;
 
         try {
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: this.headers,
-                body: JSON.stringify(body)
-            });
+            const opts = await this._fetchOptions('POST', body);
+            const response = await fetch(url, opts);
 
             if (response.status === 429) {
                 const data = await response.json();
@@ -129,7 +156,8 @@ class DiscordClient {
         this.lastRequestTime = Date.now();
 
         try {
-            const response = await fetch(url);
+            const opts = await this._fetchOptions('GET');
+            const response = await fetch(url, opts);
             if (!response.ok) return false;
             const fileStream = createWriteStream(outputPath);
             await pipeline(response.body, fileStream);

@@ -1,12 +1,14 @@
 import endpoints from '../api/endpoints.js';
 import logger from '../utils/logger.js';
 import { sleep } from '../utils/helpers.js';
+import controller from '../utils/controller.js';
 
 export async function fetchAllMessages(client, channelId, options = {}) {
     const {
         maxTotal = null,
         beforeId = null,
         afterId = null,
+        excludeIds = [],
         onProgress = null,
     } = options;
 
@@ -14,10 +16,16 @@ export async function fetchAllMessages(client, channelId, options = {}) {
     let lastId = beforeId;
     let hasMore = true;
     let batchCount = 0;
-
-    logger.info(`Начинаю скачивание сообщений из канала ${channelId}...`);
+    let excluded = 0;
 
     while (hasMore) {
+        if (controller.stopped) {
+            logger.warn('Скачивание прервано');
+            break;
+        }
+
+        await controller.waitWhilePaused();
+
         const params = { limit: 100 };
         if (lastId) params.before = lastId;
         if (afterId && !lastId) params.after = afterId;
@@ -29,13 +37,18 @@ export async function fetchAllMessages(client, channelId, options = {}) {
             break;
         }
 
-        allMessages.push(...messages);
+        let filtered = messages;
+        if (excludeIds.length > 0) {
+            const before = filtered.length;
+            filtered = filtered.filter(m => !excludeIds.includes(m.author?.id));
+            excluded += before - filtered.length;
+        }
+
+        allMessages.push(...filtered);
         batchCount++;
         lastId = messages[messages.length - 1].id;
 
-        if (onProgress) {
-            onProgress(allMessages.length, messages);
-        }
+        if (onProgress) onProgress(allMessages.length, filtered);
 
         if (batchCount % 5 === 0) {
             logger.info(`Скачано: ${allMessages.length} сообщений...`);
@@ -47,19 +60,25 @@ export async function fetchAllMessages(client, channelId, options = {}) {
             break;
         }
 
-        if (messages.length < 100) {
-            hasMore = false;
-        }
+        if (messages.length < 100) hasMore = false;
     }
 
-    logger.success(`Скачано ${allMessages.length} сообщений из канала`);
+    let msg = `Скачано ${allMessages.length} сообщений`;
+    if (excluded > 0) msg += ` (исключено: ${excluded})`;
+    logger.success(msg);
+
     return allMessages;
 }
 
 export async function fetchFromMultipleChannels(client, channels, options = {}) {
     const results = new Map();
 
+    controller.start();
+    logger.info('Управление: P — пауза, R — продолжить, Q — стоп');
+
     for (let i = 0; i < channels.length; i++) {
+        if (controller.stopped) break;
+
         const channel = channels[i];
         logger.divider();
         logger.info(`[${i + 1}/${channels.length}] Канал: #${channel.name}`);
@@ -72,10 +91,9 @@ export async function fetchFromMultipleChannels(client, channels, options = {}) 
             results.set(channel.id, { channel, messages: [], error: err.message });
         }
 
-        if (i < channels.length - 1) {
-            await sleep(1000);
-        }
+        if (i < channels.length - 1) await sleep(1000);
     }
 
+    controller.stop();
     return results;
 }

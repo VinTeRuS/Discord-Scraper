@@ -156,7 +156,7 @@ async function handleGuildScrape(client, config) {
     logger.divider();
     logger.info(`Скачивание: ${selectedChannels.length} каналов`);
 
-    const results = await fetchFromMultipleChannels(client, selectedChannels, { maxTotal: options.maxMessages });
+    const results = await fetchFromMultipleChannels(client, selectedChannels, { maxTotal: options.maxMessages, excludeIds: config.excludeIds || [] });
     const outputBase = config.export?.directory || './output';
 
     for (const [, data] of results) {
@@ -232,7 +232,7 @@ async function handleDMScrape(client, config) {
             const dm = dmChannels[i];
             logger.info(`[${i + 1}/${dmChannels.length}] ${dm.displayName || 'Unknown'}`);
 
-            const messages = await fetchAllMessages(client, dm.id, {});
+            const messages = await fetchAllMessages(client, dm.id, { excludeIds: config.excludeIds || [] });
             if (messages.length === 0) continue;
 
             const outputDir = buildOutputPath(outputBase, 'DM', dm.displayName || dm.id);
@@ -256,7 +256,7 @@ async function handleDMScrape(client, config) {
         }]);
 
         const dm = dmChannels.find(ch => ch.id === channelId);
-        const messages = await fetchAllMessages(client, channelId, {});
+        const messages = await fetchAllMessages(client, channelId, { excludeIds: config.excludeIds || [] });
 
         if (messages.length === 0) { logger.warn('Сообщений нет'); return; }
 
@@ -340,6 +340,7 @@ async function scrapeGuild(client, config, guildId, guildName, outputBase, forma
 
     const results = await fetchFromMultipleChannels(client, channels, {
         maxTotal: config.messages?.maxTotal || null,
+        excludeIds: config.excludeIds || [],
     });
 
     let totalMessages = 0;
