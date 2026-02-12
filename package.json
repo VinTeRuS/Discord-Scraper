@@ -1,0 +1,33 @@
+{
+    "name": "discord-scraper",
+    "version": "1.0.0",
+    "description": "Discord self-bot message scraper with auto-join and multi-format export",
+    "main": "index.js",
+    "type": "module",
+    "scripts": {
+        "start": "node index.js"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/VinTeRuS/Discord-Scraper"
+    },
+    "author": "VinTeRuS",
+    "license": "SEE LICENSE IN LICENSE",
+    "homepage": "https://github.com/VinTeRuS/Discord-Scraper#readme",
+    "bugs": {
+        "url": "https://github.com/VinTeRuS/Discord-Scraper/issues"
+    },
+    "keywords": [
+        "discord",
+        "scraper",
+        "messages",
+        "self-bot",
+        "export"
+    ],
+    "dependencies": {
+        "chalk": "^5.3.0",
+        "dotenv": "^16.4.5",
+        "inquirer": "^9.2.12",
+        "ora": "^8.0.1"
+    }
+}

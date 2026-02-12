@@ -1,0 +1,21 @@
+{
+    "delay": {
+        "betweenRequests": 500,
+        "onRateLimit": 5000
+    },
+    "messages": {
+        "limit": 100,
+        "maxTotal": null
+    },
+    "export": {
+        "format": "json",
+        "directory": "./output",
+        "includeMedia": false
+    },
+    "media": {
+        "downloadImages": true,
+        "downloadVideos": true,
+        "downloadFiles": true,
+        "maxFileSizeMB": 50
+    }
+}
